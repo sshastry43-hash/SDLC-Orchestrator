@@ -1,12 +1,19 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
+from src.dashboard import DashboardService
 from src.orchestrator import SDLCOrchestrator
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder="templates")
 engine = SDLCOrchestrator()
+dashboard_service = DashboardService()
 
 
 @app.get("/")
 def home():
+    return render_template("index.html")
+
+
+@app.get("/health")
+def health():
     return jsonify({"status": "ok", "message": "SDLC Orchestrator Engine is running"})
 
 
@@ -16,6 +23,16 @@ def start_workflow():
     idea = payload.get("idea", "")
     state = engine.start_workflow(idea)
     return jsonify(state)
+
+
+@app.get("/workflow/state")
+def get_state():
+    return jsonify(engine.state)
+
+
+@app.get("/workflow/dashboard")
+def get_dashboard():
+    return jsonify(dashboard_service.build_dashboard(engine.state))
 
 
 @app.post("/workflow/confirm")

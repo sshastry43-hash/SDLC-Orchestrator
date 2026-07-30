@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SDLC Orchestrator</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #152238; }
+      .layout { display: grid; grid-template-columns: 1.1fr 0.9fr; min-height: 100vh; }
+      .panel { padding: 24px; }
+      .chat { background: white; border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); display: flex; flex-direction: column; height: calc(100vh - 48px); }
+      .messages { flex: 1; overflow: auto; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+      .bubble { padding: 10px 12px; border-radius: 10px; max-width: 80%; }
+      .assistant { background: #eaf2ff; align-self: flex-start; }
+      .user { background: #1d4ed8; color: white; align-self: flex-end; }
+      .controls { display: flex; gap: 8px; }
+      input, button, select { padding: 10px; border-radius: 8px; border: 1px solid #d0d7e2; font-size: 14px; }
+      button { background: #1d4ed8; color: white; cursor: pointer; }
+      .sidebar { background: #0f172a; color: white; }
+      .card { background: rgba(255,255,255,0.08); padding: 14px; border-radius: 12px; margin-bottom: 12px; }
+      .status { font-weight: 700; color: #93c5fd; }
+      .approval-grid { display: grid; gap: 10px; }
+      .approval-btns { display: flex; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <section class="panel">
+        <div class="chat">
+          <h2>SDLC Orchestrator Chat</h2>
+          <div class="messages" id="messages"></div>
+          <div class="controls">
+            <input id="input" placeholder="Describe your automation idea" style="flex: 1;" />
+            <button onclick="startWorkflow()">Start</button>
+          </div>
+          <div class="controls" style="margin-top: 8px;">
+            <select id="approvalChoice">
+              <option value="confirmed">Confirmed</option>
+              <option value="needs more detail">Needs more detail</option>
+            </select>
+            <button onclick="submitApproval()">Submit Approval</button>
+          </div>
+        </div>
+      </section>
+      <aside class="panel sidebar">
+        <div class="card">
+          <div class="status" id="status">Status: idle</div>
+          <h3>Project Snapshot</h3>
+          <div id="snapshot"></div>
+        </div>
+        <div class="card">
+          <h3>Approval Queue</h3>
+          <div class="approval-grid" id="approvalQueue"></div>
+        </div>
+      </aside>
+    </div>
+    <script>
+      const state = { messages: [] };
+      const messageBox = document.getElementById('messages');
+      const statusBox = document.getElementById('status');
+      const snapshotBox = document.getElementById('snapshot');
+      const approvalQueue = document.getElementById('approvalQueue');
+
+      function appendMessage(role, content) {
+        state.messages.push({ role, content });
+        const div = document.createElement('div');
+        div.className = `bubble ${role}`;
+        div.textContent = content;
+        messageBox.appendChild(div);
+        messageBox.scrollTop = messageBox.scrollHeight;
+      }
+
+      function renderState(nextState) {
+        statusBox.textContent = 'Status: ' + nextState.status;
+        snapshotBox.innerHTML = `<p>Idea: ${nextState.idea || 'n/a'}</p><p>Artifacts: ${nextState.artifacts.join(', ') || 'none'}</p>`;
+        const approvals = nextState.approvals || {};
+        approvalQueue.innerHTML = '';
+        if (!approvals.business_context) {
+          approvalQueue.innerHTML += '<div class="card">Business context approval pending</div>';
+        }
+        if (!approvals.solution_design) {
+          approvalQueue.innerHTML += '<div class="card">Solution design approval pending</div>';
+        }
+        if (!approvals.test_cases) {
+          approvalQueue.innerHTML += '<div class="card">Test cases approval pending</div>';
+        }
+      }
+
+      async function startWorkflow() {
+        const idea = document.getElementById('input').value.trim();
+        if (!idea) return;
+        appendMessage('user', idea);
+        const response = await fetch('/workflow/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idea })
+        });
+        const nextState = await response.json();
+        renderState(nextState);
+        nextState.messages.forEach((message) => appendMessage(message.role, message.content));
+      }
+
+      async function submitApproval() {
+        const choice = document.getElementById('approvalChoice').value;
+        const response = await fetch('/workflow/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state, feedback: choice })
+        });
+        const nextState = await response.json();
+        renderState(nextState);
+        nextState.messages.forEach((message) => appendMessage(message.role, message.content));
+      }
+    </script>
+  </body>
+</html>

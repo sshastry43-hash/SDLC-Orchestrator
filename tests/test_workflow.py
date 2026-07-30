@@ -29,6 +29,13 @@ class SDLCOrchestratorTests(unittest.TestCase):
         self.assertEqual(revised["status"], "business_analysis")
         self.assertEqual(revised["feedback_log"][-1]["type"], "business_context")
 
+    def test_start_workflow_initializes_chat_messages(self):
+        orchestrator = SDLCOrchestrator()
+        state = orchestrator.start_workflow("Automate invoice approval")
+
+        self.assertIn("messages", state)
+        self.assertTrue(state["messages"])
+
     def test_complete_flow_reaches_go_live(self):
         orchestrator = SDLCOrchestrator()
         state = orchestrator.start_workflow("Automate invoice approval")
